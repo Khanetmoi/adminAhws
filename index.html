@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Central Appliance Repair</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        .chat-message {
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .chat-active {
+            background-color: #f3f4f6;
+            border-left: 4px solid #1f2937;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        
+        .status-online { background-color: #10b981; box-shadow: 0 0 0 2px rgba(16,185,129,0.2); }
+        .status-away { background-color: #f59e0b; }
+        .status-offline { background-color: #9ca3af; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .new-message {
+            animation: pulse 1.5s infinite;
+            background-color: #ef4444;
+            color: white;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 9999px;
+            margin-left: 8px;
+        }
+        
+        .spinner {
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            width: 16px;
+            height: 16px;
+            animation: spin 0.8s linear infinite;
+            display: inline-block;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        #loadingOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255,255,255,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #1f2937;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        .error-message {
+            background-color: #fee2e2;
+            border: 1px solid #ef4444;
+            color: #991b1b;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="loadingOverlay">
+        <div class="loading-spinner"></div>
+    </div>
+
+    <!-- Admin Login Modal -->
+    <div id="loginModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="bg-white rounded-lg shadow-2xl max-w-md w-full mx-4">
+            <div class="p-6 border-b border-gray-200">
+                <h2 class="text-xl font-semibold">Technician Login</h2>
+                <p class="text-sm text-gray-500 mt-1">Enter your credentials to access the admin panel</p>
+            </div>
+            <div class="p-6">
+                <div id="loginError" class="hidden error-message"></div>
+                <form id="loginForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="loginEmail" value="tech@centralappliance.com" required class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:border-gray-900 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="loginPassword" value="demo123" required class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:border-gray-900 focus:outline-none">
+                    </div>
+                    <button type="submit" id="loginBtn" class="w-full bg-gray-900 text-white py-2 rounded font-medium hover:bg-gray-800 transition-colors">
+                        Login
+                    </button>
+                </form>
+                <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded text-sm text-blue-800">
+                    <p class="font-medium mb-1">📋 Demo Credentials:</p>
+                    <p>Email: tech@centralappliance.com</p>
+                    <p>Password: demo123</p>
+                    <p class="text-xs mt-2">Note: Make sure Firestore rules are updated first!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Admin Dashboard -->
+    <div id="adminDashboard" class="hidden">
+        <!-- Top Navigation -->
+        <nav class="bg-white border-b border-gray-200 fixed w-full z-30">
+            <div class="px-6 py-3 flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="w-8 h-8 bg-gray-900 rounded-sm flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">C</span>
+                    </div>
+                    <span class="font-semibold">Admin Dashboard</span>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <span class="status-dot" id="techStatus"></span>
+                        <span class="text-sm font-medium" id="techName">Loading...</span>
+                    </div>
+                    <button onclick="logout()" class="text-sm text-gray-600 hover:text-gray-900">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="pt-16 flex h-screen">
+            <!-- Sidebar -->
+            <div class="w-64 bg-white border-r border-gray-200 fixed h-full overflow-y-auto">
+                <div class="p-4">
+                    <div class="space-y-1">
+                        <button onclick="showSection('stats')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn active" data-section="stats">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4 inline mr-2"></i>
+                            Dashboard
+                        </button>
+                        <button onclick="showSection('chats')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn relative" data-section="chats">
+                            <i data-lucide="message-circle" class="w-4 h-4 inline mr-2"></i>
+                            Live Chats
+                            <span id="unreadChats" class="new-message hidden">0</span>
+                        </button>
+                        <button onclick="showSection('bookings')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn" data-section="bookings">
+                            <i data-lucide="calendar" class="w-4 h-4 inline mr-2"></i>
+                            Bookings
+                        </button>
+                        <button onclick="showSection('stats-editor')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn" data-section="stats-editor">
+                            <i data-lucide="edit" class="w-4 h-4 inline mr-2"></i>
+                            Live Stats
+                        </button>
+                        <button onclick="showSection('promotions')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn" data-section="promotions">
+                            <i data-lucide="megaphone" class="w-4 h-4 inline mr-2"></i>
+                            Promotions
+                        </button>
+                        <button onclick="showSection('technicians')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn" data-section="technicians">
+                            <i data-lucide="users" class="w-4 h-4 inline mr-2"></i>
+                            Technicians
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div class="ml-64 flex-1 p-6 overflow-auto">
+                <!-- Dashboard Stats Section -->
+                <div id="stats-section" class="section">
+                    <h2 class="text-2xl font-semibold mb-6">Dashboard Overview</h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                        <div class="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm text-gray-500">Today's Repairs</span>
+                                <i data-lucide="tool" class="w-5 h-5 text-gray-400"></i>
+                            </div>
+                            <span class="text-3xl font-bold" id="todayRepairs">0</span>
+                        </div>
+                        
+                        <div class="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm text-gray-500">Active Chats</span>
+                                <i data-lucide="message-circle" class="w-5 h-5 text-gray-400"></i>
+                            </div>
+                            <span class="text-3xl font-bold" id="activeChats">0</span>
+                        </div>
+                        
+                        <div class="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm text-gray-500">Businesses Protected</span>
+                                <i data-lucide="building" class="w-5 h-5 text-gray-400"></i>
+                            </div>
+                            <span class="text-3xl font-bold" id="businessesProtected">47</span>
+                        </div>
+                        
+                        <div class="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm text-gray-500">Avg Response</span>
+                                <i data-lucide="clock" class="w-5 h-5 text-gray-400"></i>
+                            </div>
+                            <span class="text-3xl font-bold" id="avgResponse">23</span>
+                        </div>
+                    </div>
+
+                    <!-- Recent Bookings -->
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                        <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+                            <h3 class="font-semibold">Recent Bookings</h3>
+                            <button onclick="showSection('bookings')" class="text-sm text-gray-600 hover:text-gray-900">View All</button>
+                        </div>
+                        <div class="divide-y divide-gray-200" id="recentBookings">
+                            <div class="p-4 text-center text-gray-500">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Chats Section -->
+                <div id="chats-section" class="section hidden">
+                    <div class="flex h-[calc(100vh-8rem)]">
+                        <div class="w-1/3 border-r border-gray-200 bg-white rounded-l-lg">
+                            <div class="p-4 border-b border-gray-200">
+                                <h3 class="font-semibold">Active Conversations</h3>
+                            </div>
+                            <div class="overflow-y-auto h-[calc(100%-4rem)]" id="chatList">
+                                <div class="p-4 text-center text-gray-500">Loading chats...</div>
+                            </div>
+                        </div>
+
+                        <div class="flex-1 bg-white rounded-r-lg flex flex-col">
+                            <div class="p-4 border-b border-gray-200">
+                                <h4 class="font-semibold" id="selectedChatName">Select a chat</h4>
+                                <p class="text-xs text-gray-500" id="selectedChatStatus"></p>
+                            </div>
+                            
+                            <div class="flex-1 overflow-y-auto p-4 space-y-4" id="chatMessages">
+                                <div class="text-center text-gray-500">Select a chat to view messages</div>
+                            </div>
+                            
+                            <div class="p-4 border-t border-gray-200">
+                                <form id="messageForm" class="flex space-x-2">
+                                    <input type="text" id="messageInput" placeholder="Type your response..." class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:border-gray-900 focus:outline-none" disabled>
+                                    <button type="submit" class="bg-gray-900 text-white px-4 py-2 rounded text-sm hover:bg-gray-800 transition-colors" disabled>
+                                        Send
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bookings Section -->
+                <div id="bookings-section" class="section hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-semibold">Booking Requests</h2>
+                        <select class="border border-gray-300 rounded px-3 py-2 text-sm" id="bookingFilter">
+                            <option value="all">All Bookings</option>
+                            <option value="new">New</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="scheduled">Scheduled</option>
+                            <option value="completed">Completed</option>
+                        </select>
+                    </div>
+                    
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Time</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Customer</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Phone</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Appliance</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Urgency</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200" id="bookingsList">
+                                <tr><td colspan="7" class="text-center py-4 text-gray-500">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Live Stats Editor -->
+                <div id="stats-editor-section" class="section hidden">
+                    <h2 class="text-2xl font-semibold mb-6">Live Statistics</h2>
+                    
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                        <form id="statsForm" class="space-y-4">
+                            <div class="grid md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Repairs Completed Today</label>
+                                    <input type="number" id="statTodayRepairs" class="w-full border border-gray-300 rounded px-3 py-2">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Businesses Protected</label>
+                                    <input type="number" id="statBusinesses" class="w-full border border-gray-300 rounded px-3 py-2">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Average Response Time (min)</label>
+                                    <input type="number" id="statAvgResponse" class="w-full border border-gray-300 rounded px-3 py-2">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Technician Status</label>
+                                    <select id="techOnlineStatus" class="w-full border border-gray-300 rounded px-3 py-2">
+                                        <option value="online">Online - Available</option>
+                                        <option value="away">Away - On a call</option>
+                                        <option value="offline">Offline</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button type="submit" class="bg-gray-900 text-white px-6 py-2 rounded text-sm hover:bg-gray-800 transition-colors">
+                                Update Stats
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Promotions Section -->
+                <div id="promotions-section" class="section hidden">
+                    <h2 class="text-2xl font-semibold mb-6">Promotions & Announcements</h2>
+                    
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                        <form id="promoForm" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Promotion Text</label>
+                                <input type="text" id="promoText" class="w-full border border-gray-300 rounded px-3 py-2">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Promotion Details</label>
+                                <input type="text" id="promoDetails" class="w-full border border-gray-300 rounded px-3 py-2">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Active</label>
+                                <select id="promoActive" class="w-full border border-gray-300 rounded px-3 py-2">
+                                    <option value="true">Yes - Show on website</option>
+                                    <option value="false">No - Hide</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="bg-gray-900 text-white px-6 py-2 rounded text-sm hover:bg-gray-800 transition-colors">
+                                Update Promotion
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Technicians Section -->
+                <div id="technicians-section" class="section hidden">
+                    <h2 class="text-2xl font-semibold mb-6">Technician Management</h2>
+                    
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                        <form id="techForm" class="space-y-4 mb-8">
+                            <h3 class="font-semibold">Add New Technician</h3>
+                            <div class="grid md:grid-cols-3 gap-4">
+                                <input type="text" id="techName" placeholder="Full Name" class="border border-gray-300 rounded px-3 py-2">
+                                <input type="email" id="techEmail" placeholder="Email" class="border border-gray-300 rounded px-3 py-2">
+                                <input type="password" id="techPassword" placeholder="Password" class="border border-gray-300 rounded px-3 py-2">
+                            </div>
+                            <button type="submit" class="bg-gray-900 text-white px-6 py-2 rounded text-sm hover:bg-gray-800 transition-colors">
+                                Add Technician
+                            </button>
+                        </form>
+                        
+                        <h3 class="font-semibold mb-4">Current Technicians</h3>
+                        <div class="space-y-2" id="techList">
+                            <div class="text-center text-gray-500">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-gray-900 text-white px-6 py-4 rounded-lg shadow-xl transform translate-y-20 opacity-0 transition-all duration-300 z-50 max-w-sm">
+        <div class="flex items-center space-x-3">
+            <i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i>
+            <span id="toast-message">Message</span>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBPSk2oiYTdpg2zzmtIYMTDXKsoILKkzeg",
+            authDomain: "centralappliancerepair.firebaseapp.com",
+            projectId: "centralappliancerepair",
+            storageBucket: "centralappliancerepair.firebasestorage.app",
+            messagingSenderId: "148347576448",
+            appId: "1:148347576448:web:779caa6e8e5b8c181d0665",
+            measurementId: "G-986J260NQZ"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        let currentUser = null;
+        let currentChatId = null;
+        let unsubscribeChats = null;
+        let unsubscribeMessages = null;
+
+        function showLoading(show) {
+            document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastIcon = toast.querySelector('[data-lucide="check-circle"]');
+            const toastMessage = document.getElementById('toast-message');
+            
+            toastMessage.textContent = message;
+            
+            if (isError) {
+                toastIcon.setAttribute('data-lucide', 'alert-circle');
+                toast.classList.remove('bg-gray-900');
+                toast.classList.add('bg-red-600');
+            } else {
+                toastIcon.setAttribute('data-lucide', 'check-circle');
+                toast.classList.remove('bg-red-600');
+                toast.classList.add('bg-gray-900');
+            }
+            
+            lucide.createIcons();
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Initialize demo data with error handling
+        async function initializeDemoData() {
+            try {
+                console.log('Initializing demo data...');
+                
+                // Create demo technician
+                const techRef = db.collection('technicians').doc('demo-tech');
+                await techRef.set({
+                    name: 'Mike Johnson',
+                    email: 'tech@centralappliance.com',
+                    status: 'online',
+                    lastActive: firebase.firestore.FieldValue.serverTimestamp(),
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+
+                // Create stats
+                const statsRef = db.collection('stats').doc('live');
+                await statsRef.set({
+                    todayRepairs: 3,
+                    businessesProtected: 47,
+                    avgResponse: 23,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+
+                // Create promotion
+                const promoRef = db.collection('promotions').doc('current');
+                await promoRef.set({
+                    text: 'First-time customer special',
+                    details: '$65 service call (normally $85)',
+                    active: true,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+
+                console.log('Demo data initialized successfully');
+                return true;
+            } catch (error) {
+                console.error('Error initializing demo data:', error);
+                if (error.code === 'permission-denied') {
+                    showToast('⚠️ Firestore permissions need to be updated. Check console.', true);
+                }
+                return false;
+            }
+        }
+
+        // Login handler
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            const loginBtn = document.getElementById('loginBtn');
+            const loginError = document.getElementById('loginError');
+            
+            loginError.classList.add('hidden');
+            loginBtn.innerHTML = '<span class="spinner"></span> Logging in...';
+            loginBtn.disabled = true;
+            
+            showLoading(true);
+            
+            try {
+                if (email === 'tech@centralappliance.com' && password === 'demo123') {
+                    console.log('Demo login successful');
+                    
+                    // Try to initialize demo data, but don't fail if it doesn't work
+                    await initializeDemoData().catch(err => console.warn('Demo data init warning:', err));
+                    
+                    currentUser = {
+                        uid: 'demo-tech',
+                        email: email,
+                        isDemo: true
+                    };
+                    
+                    document.getElementById('loginModal').classList.add('hidden');
+                    document.getElementById('adminDashboard').classList.remove('hidden');
+                    
+                    document.getElementById('techName').textContent = 'Mike Johnson';
+                    document.getElementById('techStatus').className = 'status-dot status-online';
+                    
+                    // Load data with error handling
+                    await Promise.all([
+                        loadDashboardData().catch(err => console.warn('Error loading dashboard:', err)),
+                        loadChats().catch(err => console.warn('Error loading chats:', err)),
+                        loadBookings().catch(err => console.warn('Error loading bookings:', err))
+                    ]);
+                    
+                    setupRealtimeListeners();
+                    showToast('Logged in successfully!');
+                } else {
+                    try {
+                        const result = await auth.signInWithEmailAndPassword(email, password);
+                        currentUser = result.user;
+                        
+                        const techDoc = await db.collection('technicians').doc(currentUser.uid).get();
+                        if (techDoc.exists) {
+                            document.getElementById('techName').textContent = techDoc.data().name;
+                        }
+                        
+                        await db.collection('technicians').doc(currentUser.uid).update({
+                            status: 'online',
+                            lastActive: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                        
+                        document.getElementById('loginModal').classList.add('hidden');
+                        document.getElementById('adminDashboard').classList.remove('hidden');
+                        
+                        await loadDashboardData();
+                        setupRealtimeListeners();
+                        
+                        showToast('Logged in successfully!');
+                    } catch (authError) {
+                        console.error('Auth error:', authError);
+                        loginError.textContent = 'Invalid email or password';
+                        loginError.classList.remove('hidden');
+                    }
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                loginError.textContent = 'Login failed. Please try again.';
+                loginError.classList.remove('hidden');
+            } finally {
+                loginBtn.innerHTML = 'Login';
+                loginBtn.disabled = false;
+                showLoading(false);
+            }
+        });
+
+        // Logout
+        window.logout = async function() {
+            showLoading(true);
+            
+            if (currentUser && !currentUser.isDemo) {
+                try {
+                    await db.collection('technicians').doc(currentUser.uid).update({
+                        status: 'offline',
+                        lastActive: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                } catch (error) {
+                    console.warn('Error updating status:', error);
+                }
+            }
+            
+            if (unsubscribeChats) unsubscribeChats();
+            if (unsubscribeMessages) unsubscribeMessages();
+            
+            currentUser = null;
+            document.getElementById('adminDashboard').classList.add('hidden');
+            document.getElementById('loginModal').classList.remove('hidden');
+            document.getElementById('loginForm').reset();
+            
+            showLoading(false);
+        };
+
+        // Show/hide sections
+        window.showSection = function(section) {
+            document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(section + '-section').classList.remove('hidden');
+            
+            document.querySelectorAll('.sidebar-btn').forEach(btn => {
+                btn.classList.remove('active', 'bg-gray-100');
+            });
+            document.querySelector(`[data-section="${section}"]`).classList.add('active', 'bg-gray-100');
+            
+            if (section === 'chats') {
+                loadChats();
+            } else if (section === 'bookings') {
+                loadBookings();
+            } else if (section === 'technicians') {
+                loadTechnicians();
+            } else if (section === 'stats-editor') {
+                loadStatsForEditor();
+            } else if (section === 'promotions') {
+                loadPromoForEditor();
+            }
+        };
+
+        // Load data functions with error handling
+        async function loadDashboardData() {
+            try {
+                const statsDoc = await db.collection('stats').doc('live').get();
+                if (statsDoc.exists) {
+                    const stats = statsDoc.data();
+                    document.getElementById('todayRepairs').textContent = stats.todayRepairs || 0;
+                    document.getElementById('businessesProtected').textContent = stats.businessesProtected || 0;
+                    document.getElementById('avgResponse').textContent = stats.avgResponse || 0;
+                }
+                
+                const bookingsSnapshot = await db.collection('bookings')
+                    .orderBy('createdAt', 'desc')
+                    .limit(5)
+                    .get();
+                
+                const recentBookings = document.getElementById('recentBookings');
+                recentBookings.innerHTML = '';
+                
+                if (bookingsSnapshot.empty) {
+                    recentBookings.innerHTML = '<div class="p-4 text-center text-gray-500">No recent bookings</div>';
+                } else {
+                    bookingsSnapshot.forEach(doc => {
+                        const booking = doc.data();
+                        recentBookings.innerHTML += `
+                            <div class="p-4 flex justify-between items-center">
+                                <div>
+                                    <p class="font-medium">${booking.firstName || ''} ${booking.lastName || ''}</p>
+                                    <p class="text-xs text-gray-500">${booking.appliance || 'Unknown'} - ${booking.urgency || 'Not specified'}</p>
+                                </div>
+                                <span class="text-xs px-2 py-1 bg-yellow-100 text-yellow-800 rounded">${booking.status || 'new'}</span>
+                            </div>
+                        `;
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+                document.getElementById('recentBookings').innerHTML = '<div class="p-4 text-center text-red-500">Error loading data</div>';
+            }
+        }
+
+        async function loadChats() {
+            try {
+                const chatsSnapshot = await db.collection('chats')
+                    .where('status', 'in', ['active', 'waiting'])
+                    .orderBy('lastMessageTime', 'desc')
+                    .get();
+                
+                const chatList = document.getElementById('chatList');
+                chatList.innerHTML = '';
+                
+                let activeCount = 0;
+                
+                if (chatsSnapshot.empty) {
+                    chatList.innerHTML = '<div class="p-4 text-center text-gray-500">No active chats</div>';
+                } else {
+                    chatsSnapshot.forEach(doc => {
+                        const chat = doc.data();
+                        if (chat.status === 'waiting') activeCount++;
+                        
+                        const lastMessage = chat.lastMessage || 'No messages yet';
+                        const time = chat.lastMessageTime ? new Date(chat.lastMessageTime.toDate()).toLocaleTimeString() : '';
+                        
+                        chatList.innerHTML += `
+                            <div class="p-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer" 
+                                 onclick="selectChat('${doc.id}', '${chat.customerName || 'Customer'}', '${chat.status}')">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <p class="font-medium text-sm">${chat.customerName || 'Anonymous Customer'}</p>
+                                        <p class="text-xs text-gray-500">${lastMessage.substring(0, 30)}${lastMessage.length > 30 ? '...' : ''}</p>
+                                    </div>
+                                    ${chat.unread ? '<span class="new-message">New</span>' : ''}
+                                </div>
+                                <p class="text-xs text-gray-400 mt-1">${time}</p>
+                            </div>
+                        `;
+                    });
+                }
+                
+                document.getElementById('activeChats').textContent = activeCount;
+                document.getElementById('unreadChats').textContent = activeCount;
+                if (activeCount > 0) {
+                    document.getElementById('unreadChats').classList.remove('hidden');
+                } else {
+                    document.getElementById('unreadChats').classList.add('hidden');
+                }
+                
+                lucide.createIcons();
+            } catch (error) {
+                console.error('Error loading chats:', error);
+                document.getElementById('chatList').innerHTML = '<div class="p-4 text-center text-red-500">Error loading chats</div>';
+            }
+        }
+
+        window.selectChat = async function(chatId, customerName, status) {
+            currentChatId = chatId;
+            
+            document.getElementById('selectedChatName').textContent = customerName;
+            document.getElementById('selectedChatStatus').textContent = 
+                status === 'waiting' ? 'Waiting for response...' : 'Chat active';
+            
+            document.getElementById('messageInput').disabled = false;
+            document.querySelector('#messageForm button[type="submit"]').disabled = false;
+            
+            try {
+                await db.collection('chats').doc(chatId).update({
+                    unread: false
+                });
+            } catch (error) {
+                console.warn('Error marking chat as read:', error);
+            }
+            
+            if (unsubscribeMessages) unsubscribeMessages();
+            
+            unsubscribeMessages = db.collection('chats').doc(chatId)
+                .collection('messages')
+                .orderBy('timestamp')
+                .onSnapshot((snapshot) => {
+                    const messagesDiv = document.getElementById('chatMessages');
+                    messagesDiv.innerHTML = '';
+                    
+                    if (snapshot.empty) {
+                        messagesDiv.innerHTML = '<div class="text-center text-gray-500">No messages yet</div>';
+                    } else {
+                        snapshot.forEach(doc => {
+                            const msg = doc.data();
+                            const isTech = msg.sender === 'tech';
+                            
+                            messagesDiv.innerHTML += `
+                                <div class="flex ${isTech ? 'justify-end' : 'justify-start'} chat-message">
+                                    <div class="max-w-[70%] ${isTech ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-900'} rounded-lg px-4 py-2">
+                                        <p class="text-sm">${msg.message}</p>
+                                        <p class="text-xs ${isTech ? 'text-gray-400' : 'text-gray-500'} mt-1">
+                                            ${msg.timestamp ? new Date(msg.timestamp.toDate()).toLocaleTimeString() : ''}
+                                        </p>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                    }
+                    
+                    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                }, (error) => {
+                    console.error('Messages listener error:', error);
+                    document.getElementById('chatMessages').innerHTML = '<div class="text-center text-red-500">Error loading messages</div>';
+                });
+        };
+
+        document.getElementById('messageForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!currentChatId) {
+                showToast('Select a chat first', true);
+                return;
+            }
+            
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            input.value = '';
+            
+            try {
+                await db.collection('chats').doc(currentChatId).collection('messages').add({
+                    message,
+                    sender: 'tech',
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                
+                await db.collection('chats').doc(currentChatId).update({
+                    lastMessage: message,
+                    lastMessageTime: firebase.firestore.FieldValue.serverTimestamp(),
+                    status: 'active'
+                });
+            } catch (error) {
+                console.error('Error sending message:', error);
+                showToast('Failed to send message', true);
+                input.value = message; // Restore message
+            }
+        });
+
+        async function loadBookings(filter = 'all') {
+            try {
+                let query = db.collection('bookings').orderBy('createdAt', 'desc');
+                
+                if (filter !== 'all') {
+                    query = query.where('status', '==', filter);
+                }
+                
+                const snapshot = await query.get();
+                const tbody = document.getElementById('bookingsList');
+                tbody.innerHTML = '';
+                
+                if (snapshot.empty) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-gray-500">No bookings found</td></tr>';
+                } else {
+                    snapshot.forEach(doc => {
+                        const booking = doc.data();
+                        const date = booking.createdAt ? new Date(booking.createdAt.toDate()).toLocaleString() : 'Just now';
+                        
+                        tbody.innerHTML += `
+                            <tr>
+                                <td class="px-6 py-4 text-sm">${date}</td>
+                                <td class="px-6 py-4 text-sm font-medium">${booking.firstName || ''} ${booking.lastName || ''}</td>
+                                <td class="px-6 py-4 text-sm">${booking.phone || ''}</td>
+                                <td class="px-6 py-4 text-sm">${booking.appliance || ''}</td>
+                                <td class="px-6 py-4 text-sm">
+                                    <span class="px-2 py-1 ${(booking.urgency || '').includes('Emergency') ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'} rounded text-xs">
+                                        ${booking.urgency || 'Not specified'}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-sm">
+                                    <select class="border border-gray-300 rounded px-2 py-1 text-xs" onchange="updateBookingStatus('${doc.id}', this.value)">
+                                        <option value="new" ${booking.status === 'new' ? 'selected' : ''}>New</option>
+                                        <option value="contacted" ${booking.status === 'contacted' ? 'selected' : ''}>Contacted</option>
+                                        <option value="scheduled" ${booking.status === 'scheduled' ? 'selected' : ''}>Scheduled</option>
+                                        <option value="completed" ${booking.status === 'completed' ? 'selected' : ''}>Completed</option>
+                                    </select>
+                                </td>
+                                <td class="px-6 py-4 text-sm">
+                                    <button onclick="startChatFromBooking('${doc.id}', '${booking.firstName || ''} ${booking.lastName || ''}')" class="text-gray-600 hover:text-gray-900">
+                                        <i data-lucide="message-circle" class="w-4 h-4"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+                
+                lucide.createIcons();
+            } catch (error) {
+                console.error('Error loading bookings:', error);
+                document.getElementById('bookingsList').innerHTML = '<tr><td colspan="7" class="text-center py-4 text-red-500">Error loading bookings</td></tr>';
+            }
+        }
+
+        window.updateBookingStatus = async function(bookingId, status) {
+            try {
+                await db.collection('bookings').doc(bookingId).update({ status });
+                showToast('Booking status updated');
+            } catch (error) {
+                console.error('Error updating booking:', error);
+                showToast('Failed to update status', true);
+            }
+        };
+
+        window.startChatFromBooking = async function(bookingId, customerName) {
+            try {
+                const chatRef = await db.collection('chats').add({
+                    customerName: customerName || 'Customer',
+                    bookingId,
+                    status: 'active',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    lastMessageTime: firebase.firestore.FieldValue.serverTimestamp(),
+                    unread: false
+                });
+                
+                await chatRef.collection('messages').add({
+                    message: `Chat started for booking #${bookingId}`,
+                    sender: 'system',
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                
+                showToast('Chat created');
+                showSection('chats');
+                await loadChats();
+            } catch (error) {
+                console.error('Error creating chat:', error);
+                showToast('Failed to create chat', true);
+            }
+        };
+
+        async function loadStatsForEditor() {
+            try {
+                const statsDoc = await db.collection('stats').doc('live').get();
+                if (statsDoc.exists) {
+                    const stats = statsDoc.data();
+                    document.getElementById('statTodayRepairs').value = stats.todayRepairs || 3;
+                    document.getElementById('statBusinesses').value = stats.businessesProtected || 47;
+                    document.getElementById('statAvgResponse').value = stats.avgResponse || 23;
+                }
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        async function loadPromoForEditor() {
+            try {
+                const promoDoc = await db.collection('promotions').doc('current').get();
+                if (promoDoc.exists) {
+                    const promo = promoDoc.data();
+                    document.getElementById('promoText').value = promo.text || '';
+                    document.getElementById('promoDetails').value = promo.details || '';
+                    document.getElementById('promoActive').value = promo.active ? 'true' : 'false';
+                }
+            } catch (error) {
+                console.error('Error loading promo:', error);
+            }
+        }
+
+        async function loadTechnicians() {
+            try {
+                const snapshot = await db.collection('technicians').get();
+                const techList = document.getElementById('techList');
+                techList.innerHTML = '';
+                
+                if (snapshot.empty) {
+                    techList.innerHTML = '<p class="text-gray-500">No technicians found</p>';
+                } else {
+                    snapshot.forEach(doc => {
+                        const tech = doc.data();
+                        techList.innerHTML += `
+                            <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+                                <div class="flex items-center space-x-3">
+                                    <span class="status-dot status-${tech.status || 'offline'}"></span>
+                                    <div>
+                                        <p class="font-medium text-sm">${tech.name || 'Unknown'}</p>
+                                        <p class="text-xs text-gray-500">${tech.email || ''}</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs text-gray-500">Last active: ${tech.lastActive ? 'Just now' : 'Never'}</span>
+                            </div>
+                        `;
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading technicians:', error);
+                document.getElementById('techList').innerHTML = '<p class="text-red-500">Error loading technicians</p>';
+            }
+        }
+
+        document.getElementById('statsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            try {
+                await db.collection('stats').doc('live').set({
+                    todayRepairs: parseInt(document.getElementById('statTodayRepairs').value) || 3,
+                    businessesProtected: parseInt(document.getElementById('statBusinesses').value) || 47,
+                    avgResponse: parseInt(document.getElementById('statAvgResponse').value) || 23,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+                
+                showToast('Stats updated successfully!');
+                await loadDashboardData();
+            } catch (error) {
+                console.error('Error updating stats:', error);
+                showToast('Failed to update stats', true);
+            }
+        });
+
+        document.getElementById('promoForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            try {
+                await db.collection('promotions').doc('current').set({
+                    text: document.getElementById('promoText').value,
+                    details: document.getElementById('promoDetails').value,
+                    active: document.getElementById('promoActive').value === 'true',
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                
+                showToast('Promotion updated!');
+            } catch (error) {
+                console.error('Error updating promotion:', error);
+                showToast('Failed to update promotion', true);
+            }
+        });
+
+        document.getElementById('techForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const name = document.getElementById('techName').value;
+            const email = document.getElementById('techEmail').value;
+            const password = document.getElementById('techPassword').value;
+            
+            if (!name || !email || !password) {
+                showToast('Please fill all fields', true);
+                return;
+            }
+            
+            showLoading(true);
+            
+            try {
+                const userCred = await auth.createUserWithEmailAndPassword(email, password);
+                
+                await db.collection('technicians').doc(userCred.user.uid).set({
+                    name,
+                    email,
+                    status: 'offline',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                
+                showToast('Technician added successfully!');
+                document.getElementById('techForm').reset();
+                await loadTechnicians();
+            } catch (error) {
+                console.error('Error adding technician:', error);
+                showToast(error.message, true);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        document.getElementById('bookingFilter').addEventListener('change', (e) => {
+            loadBookings(e.target.value);
+        });
+
+        function setupRealtimeListeners() {
+            if (unsubscribeChats) unsubscribeChats();
+            
+            unsubscribeChats = db.collection('chats')
+                .where('status', 'in', ['active', 'waiting'])
+                .onSnapshot(() => {
+                    if (!document.getElementById('chats-section').classList.contains('hidden')) {
+                        loadChats();
+                    }
+                }, (error) => {
+                    console.warn('Chat listener error:', error);
+                });
+        }
+
+        // Check auth state on load
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            
+            auth.onAuthStateChanged(async (user) => {
+                if (user) {
+                    showLoading(true);
+                    currentUser = user;
+                    
+                    try {
+                        const techDoc = await db.collection('technicians').doc(user.uid).get();
+                        if (techDoc.exists) {
+                            document.getElementById('techName').textContent = techDoc.data().name;
+                            
+                            document.getElementById('loginModal').classList.add('hidden');
+                            document.getElementById('adminDashboard').classList.remove('hidden');
+                            
+                            await loadDashboardData();
+                            setupRealtimeListeners();
+                        }
+                    } catch (error) {
+                        console.error('Error loading user data:', error);
+                    }
+                    
+                    showLoading(false);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
