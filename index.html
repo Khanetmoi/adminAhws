@@ -3,284 +3,364 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - Central Appliance Repair</title>
+    <title>Sleek Admin - Central Appliance Repair</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
-    <style>
-        body { font-family: 'Inter', sans-serif; }
-        
-        .chat-message {
-            animation: slideIn 0.3s ease;
-        }
-        
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
+    <link rel="stylesheet" href="style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#f8fafc', 100: '#f1f5f9', 500: '#64748b', 900: '#0f172a' }
+                    }
+                }
             }
         }
-        
-        .chat-active {
-            background-color: #f3f4f6;
-            border-left: 4px solid #1f2937;
-        }
-        
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-            margin-right: 6px;
-        }
-        
-        .status-online { background-color: #10b981; box-shadow: 0 0 0 2px rgba(16,185,129,0.2); }
-        .status-away { background-color: #f59e0b; }
-        .status-offline { background-color: #9ca3af; }
-        
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-        
-        .new-message {
-            animation: pulse 1.5s infinite;
-            background-color: #ef4444;
-            color: white;
-            font-size: 10px;
-            padding: 2px 6px;
-            border-radius: 9999px;
-            margin-left: 8px;
-        }
-        
-        .spinner {
-            border: 2px solid rgba(255,255,255,0.3);
-            border-radius: 50%;
-            border-top-color: white;
-            width: 16px;
-            height: 16px;
-            animation: spin 0.8s linear infinite;
-            display: inline-block;
-        }
-        
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-        
-        #loadingOverlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(255,255,255,0.8);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-        }
-        
-        .loading-spinner {
-            border: 4px solid #f3f3f3;
-            border-top: 4px solid #1f2937;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
-        }
-
-        .error-message {
-            background-color: #fee2e2;
-            border: 1px solid #ef4444;
-            color: #991b1b;
-            padding: 12px;
-            border-radius: 6px;
-            margin-bottom: 16px;
-        }
-    </style>
+    </script>
 </head>
-<body class="bg-gray-50">
-    <div id="loadingOverlay">
-        <div class="loading-spinner"></div>
-    </div>
-
+<body class="bg-brand-50 text-slate-800 antialiased overflow-hidden">
     <!-- Admin Login Modal -->
-    <div id="loginModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
-        <div class="bg-white rounded-lg shadow-2xl max-w-md w-full mx-4">
-            <div class="p-6 border-b border-gray-200">
-                <h2 class="text-xl font-semibold">Technician Login</h2>
-                <p class="text-sm text-gray-500 mt-1">Enter your credentials to access the admin panel</p>
+    <div id="loginModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-[100] flex items-center justify-center p-4">
+        <div class="bg-white/95 backdrop-blur rounded-2xl shadow-2xl max-w-sm w-full border border-white/20 overflow-hidden transform transition-all">
+            <div class="p-8 text-center bg-brand-900 text-white">
+                <div class="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center mx-auto mb-4 backdrop-blur-sm shadow-inner">
+                    <i data-lucide="wrench" class="w-8 h-8 text-white"></i>
+                </div>
+                <h2 class="text-2xl font-bold tracking-tight">System Login</h2>
+                <p class="text-xs text-slate-300 mt-2 font-medium uppercase tracking-widest">Authorized Personnel Only</p>
             </div>
-            <div class="p-6">
-                <div id="loginError" class="hidden error-message"></div>
-                <form id="loginForm" class="space-y-4">
+            <div class="p-8 pt-6">
+                <div id="loginError" class="hidden mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100 flex items-center">
+                    <i data-lucide="alert-circle" class="w-4 h-4 mr-2 flex-shrink-0"></i>
+                    <span id="loginErrorText">Authentication failed</span>
+                </div>
+                <form id="loginForm" class="space-y-5">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                        <input type="email" id="loginEmail" value="tech@centralappliance.com" required class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:border-gray-900 focus:outline-none">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Email Interface</label>
+                        <div class="relative">
+                            <i data-lucide="mail" class="absolute left-3 top-2.5 w-4 h-4 text-slate-400"></i>
+                            <input type="email" id="loginEmail" required class="w-full bg-slate-50 border border-slate-200 rounded-lg pl-10 pr-4 py-2 text-sm focus:ring-2 focus:ring-brand-900 focus:border-brand-900 transition-all outline-none">
+                        </div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
-                        <input type="password" id="loginPassword" value="demo123" required class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:border-gray-900 focus:outline-none">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Security Key</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="absolute left-3 top-2.5 w-4 h-4 text-slate-400"></i>
+                            <input type="password" id="loginPassword" required class="w-full bg-slate-50 border border-slate-200 rounded-lg pl-10 pr-4 py-2 text-sm focus:ring-2 focus:ring-brand-900 focus:border-brand-900 transition-all outline-none">
+                        </div>
                     </div>
-                    <button type="submit" id="loginBtn" class="w-full bg-gray-900 text-white py-2 rounded font-medium hover:bg-gray-800 transition-colors">
-                        Login
+                    <button type="submit" id="loginBtn" class="w-full bg-brand-900 text-white py-2.5 rounded-lg font-medium shadow-md hover:bg-slate-800 transition-all hover:shadow-lg flex justify-center items-center mt-2 group">
+                        <span>Authenticate</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform"></i>
                     </button>
                 </form>
-                <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded text-sm text-blue-800">
-                    <p class="font-medium mb-1">📋 Demo Credentials:</p>
-                    <p>Email: tech@centralappliance.com</p>
-                    <p>Password: demo123</p>
-                    <p class="text-xs mt-2">Note: Make sure Firestore rules are updated first!</p>
-                </div>
             </div>
         </div>
     </div>
 
-    <!-- Main Admin Dashboard -->
-    <div id="adminDashboard" class="hidden">
-        <!-- Top Navigation -->
-        <nav class="bg-white border-b border-gray-200 fixed w-full z-30">
-            <div class="px-6 py-3 flex items-center justify-between">
-                <div class="flex items-center space-x-4">
-                    <div class="w-8 h-8 bg-gray-900 rounded-sm flex items-center justify-center">
-                        <span class="text-white font-bold text-sm">C</span>
+    <!-- Main App Container -->
+    <div id="adminDashboard" class="hidden flex h-screen w-full">
+        
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar fixed md:relative z-40 w-64 h-full bg-brand-900 text-slate-300 flex flex-col shadow-2xl flex-shrink-0">
+            <div class="flex items-center justify-between p-6 border-b border-slate-800">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-brand-500 rounded-lg flex items-center justify-center text-white shadow-inner">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
                     </div>
-                    <span class="font-semibold">Admin Dashboard</span>
+                    <span class="font-bold text-white tracking-tight">Admin<span class="text-brand-500">Pro</span></span>
                 </div>
-                
-                <div class="flex items-center space-x-4">
-                    <div class="flex items-center space-x-2">
-                        <span class="status-dot" id="techStatus"></span>
-                        <span class="text-sm font-medium" id="techName">Loading...</span>
+                <button id="closeSidebarBtn" class="md:hidden text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+                <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 mt-4">Main Menu</p>
+                <button onclick="showSection('stats')" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-all sidebar-btn active flex items-center group" data-section="stats">
+                    <i data-lucide="pie-chart" class="w-5 h-5 mr-3 text-slate-400 group-hover:text-white transition-colors"></i>
+                    <span class="font-medium text-sm">Overview</span>
+                </button>
+                <button onclick="showSection('bookings')" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-all sidebar-btn flex items-center justify-between group" data-section="bookings">
+                    <div class="flex items-center">
+                        <i data-lucide="calendar-check" class="w-5 h-5 mr-3 text-slate-400 group-hover:text-white transition-colors"></i>
+                        <span class="font-medium text-sm">Bookings</span>
                     </div>
-                    <button onclick="logout()" class="text-sm text-gray-600 hover:text-gray-900">
-                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+                <button onclick="showSection('chats')" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-all sidebar-btn flex items-center justify-between group" data-section="chats">
+                    <div class="flex items-center">
+                        <i data-lucide="message-square" class="w-5 h-5 mr-3 text-slate-400 group-hover:text-white transition-colors"></i>
+                        <span class="font-medium text-sm">Live Chats</span>
+                    </div>
+                    <span id="unreadChatsBadge" class="hidden bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+                </button>
+
+                <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 mt-6">System Management</p>
+                <button onclick="showSection('technicians')" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-all sidebar-btn flex items-center group" data-section="technicians">
+                    <i data-lucide="users" class="w-5 h-5 mr-3 text-slate-400 group-hover:text-white transition-colors"></i>
+                    <span class="font-medium text-sm">Technicians</span>
+                </button>
+                <button onclick="showSection('promotions')" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-all sidebar-btn flex items-center group" data-section="promotions">
+                    <i data-lucide="megaphone" class="w-5 h-5 mr-3 text-slate-400 group-hover:text-white transition-colors"></i>
+                    <span class="font-medium text-sm">Promotions</span>
+                </button>
+                <button onclick="showSection('stats-editor')" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-all sidebar-btn flex items-center group" data-section="stats-editor">
+                    <i data-lucide="sliders" class="w-5 h-5 mr-3 text-slate-400 group-hover:text-white transition-colors"></i>
+                    <span class="font-medium text-sm">Marketing Stats</span>
+                </button>
+                <button onclick="showSection('cms')" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-800 hover:text-white transition-all sidebar-btn flex items-center group" data-section="cms">
+                    <i data-lucide="edit-3" class="w-5 h-5 mr-3 text-slate-400 group-hover:text-white transition-colors"></i>
+                    <span class="font-medium text-sm">Content Editor</span>
+                </button>
+            </div>
+
+            <div class="p-4 border-t border-slate-800 bg-slate-800/50">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center">
+                        <span class="relative flex h-3 w-3 mr-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                        </span>
+                        <div class="flex flex-col">
+                            <span class="text-xs font-bold text-white truncate w-32" id="techName">Loading...</span>
+                            <span class="text-[10px] text-slate-400">Authenticated Admin</span>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="logout()" class="w-full border border-slate-700 hover:bg-slate-700 text-slate-300 py-1.5 rounded text-xs font-medium transition-colors flex items-center justify-center">
+                    <i data-lucide="log-out" class="w-3 h-3 mr-1.5"></i> Sign Out
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 flex flex-col h-full overflow-hidden bg-slate-50 relative">
+            <!-- Mobile Header overlaid -->
+            <header class="md:hidden bg-white glass shadow-sm z-30 flex items-center justify-between p-4">
+                <div class="flex items-center">
+                    <button id="openSidebarBtn" class="text-slate-600 hover:text-black mr-3">
+                        <i data-lucide="menu" class="w-6 h-6"></i>
                     </button>
+                    <span class="font-bold text-brand-900 tracking-tight">Admin<span class="text-brand-500">Pro</span></span>
                 </div>
-            </div>
-        </nav>
+                <button onclick="showSection('chats')" class="relative text-slate-600">
+                    <i data-lucide="bell" class="w-6 h-6"></i>
+                    <span id="mobileUnreadBadge" class="hidden absolute -top-1 -right-1 flex h-3 w-3">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500 border border-white"></span>
+                    </span>
+                </button>
+            </header>
 
-        <div class="pt-16 flex h-screen">
-            <!-- Sidebar -->
-            <div class="w-64 bg-white border-r border-gray-200 fixed h-full overflow-y-auto">
-                <div class="p-4">
-                    <div class="space-y-1">
-                        <button onclick="showSection('stats')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn active" data-section="stats">
-                            <i data-lucide="bar-chart-3" class="w-4 h-4 inline mr-2"></i>
-                            Dashboard
-                        </button>
-                        <button onclick="showSection('chats')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn relative" data-section="chats">
-                            <i data-lucide="message-circle" class="w-4 h-4 inline mr-2"></i>
-                            Live Chats
-                            <span id="unreadChats" class="new-message hidden">0</span>
-                        </button>
-                        <button onclick="showSection('bookings')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn" data-section="bookings">
-                            <i data-lucide="calendar" class="w-4 h-4 inline mr-2"></i>
-                            Bookings
-                        </button>
-                        <button onclick="showSection('stats-editor')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn" data-section="stats-editor">
-                            <i data-lucide="edit" class="w-4 h-4 inline mr-2"></i>
-                            Live Stats
-                        </button>
-                        <button onclick="showSection('promotions')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn" data-section="promotions">
-                            <i data-lucide="megaphone" class="w-4 h-4 inline mr-2"></i>
-                            Promotions
-                        </button>
-                        <button onclick="showSection('technicians')" class="w-full text-left px-4 py-2 text-sm rounded hover:bg-gray-100 transition-colors sidebar-btn" data-section="technicians">
-                            <i data-lucide="users" class="w-4 h-4 inline mr-2"></i>
-                            Technicians
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Main Content Area -->
-            <div class="ml-64 flex-1 p-6 overflow-auto">
-                <!-- Dashboard Stats Section -->
-                <div id="stats-section" class="section">
-                    <h2 class="text-2xl font-semibold mb-6">Dashboard Overview</h2>
+            <div class="flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-8 w-full" id="mainScrollArea">
+                
+                <!-- 1. Dashboard Overview -->
+                <div id="stats-section" class="section animate-fade-in block space-y-6">
+                    <header class="mb-8">
+                        <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Platform Analytics</h1>
+                        <p class="text-slate-500 text-sm mt-1">Real-time overview of business performance</p>
+                    </header>
                     
-                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-                        <div class="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-sm text-gray-500">Today's Repairs</span>
-                                <i data-lucide="tool" class="w-5 h-5 text-gray-400"></i>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+                        <!-- Stat Card 1 -->
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 hover:shadow-md transition-shadow relative overflow-hidden group">
+                            <div class="absolute -right-6 -top-6 w-24 h-24 bg-blue-50 rounded-full group-hover:scale-110 transition-transform"></div>
+                            <div class="flex justify-between items-start relative z-10">
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-500 uppercase tracking-widest">Today's Bookings</p>
+                                    <h3 class="text-3xl font-bold text-slate-800 mt-2" id="dashTodayBookings">0</h3>
+                                </div>
+                                <div class="p-2 bg-blue-100/50 rounded-lg text-blue-600">
+                                    <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+                                </div>
                             </div>
-                            <span class="text-3xl font-bold" id="todayRepairs">0</span>
+                            <div class="mt-4 text-xs font-medium text-emerald-600 flex items-center relative z-10">
+                                <i data-lucide="trending-up" class="w-3 h-3 mr-1"></i> Live Metric
+                            </div>
                         </div>
-                        
-                        <div class="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-sm text-gray-500">Active Chats</span>
-                                <i data-lucide="message-circle" class="w-5 h-5 text-gray-400"></i>
+
+                        <!-- Stat Card 2 -->
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 hover:shadow-md transition-shadow relative overflow-hidden group">
+                            <div class="absolute -right-6 -top-6 w-24 h-24 bg-purple-50 rounded-full group-hover:scale-110 transition-transform"></div>
+                            <div class="flex justify-between items-start relative z-10">
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-500 uppercase tracking-widest">Active Chats</p>
+                                    <h3 class="text-3xl font-bold text-slate-800 mt-2" id="dashActiveChats">0</h3>
+                                </div>
+                                <div class="p-2 bg-purple-100/50 rounded-lg text-purple-600">
+                                    <i data-lucide="message-square" class="w-5 h-5"></i>
+                                </div>
                             </div>
-                            <span class="text-3xl font-bold" id="activeChats">0</span>
+                            <div class="mt-4 text-xs font-medium text-purple-600 flex items-center relative z-10">
+                                Live Metric
+                            </div>
                         </div>
-                        
-                        <div class="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-sm text-gray-500">Businesses Protected</span>
-                                <i data-lucide="building" class="w-5 h-5 text-gray-400"></i>
+
+                        <!-- Stat Card 3 (Marketing) -->
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 hover:shadow-md transition-shadow relative overflow-hidden group">
+                            <div class="flex justify-between items-start relative z-10">
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-500 uppercase tracking-widest">B2B Protected</p>
+                                    <h3 class="text-3xl font-bold text-slate-800 mt-2" id="dashB2b">47</h3>
+                                </div>
+                                <div class="p-2 bg-emerald-100/50 rounded-lg text-emerald-600">
+                                    <i data-lucide="building" class="w-5 h-5"></i>
+                                </div>
                             </div>
-                            <span class="text-3xl font-bold" id="businessesProtected">47</span>
+                            <div class="mt-4 text-xs font-medium text-slate-400 flex items-center relative z-10">
+                                Marketing Display Metric
+                            </div>
                         </div>
-                        
-                        <div class="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-sm text-gray-500">Avg Response</span>
-                                <i data-lucide="clock" class="w-5 h-5 text-gray-400"></i>
+
+                        <!-- Stat Card 4 (Marketing) -->
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 hover:shadow-md transition-shadow relative overflow-hidden group">
+                            <div class="flex justify-between items-start relative z-10">
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-500 uppercase tracking-widest">Avg Response</p>
+                                    <h3 class="text-3xl font-bold text-slate-800 mt-2"><span id="dashAvgResponse">23</span><span class="text-lg font-medium text-slate-500 ml-1">m</span></h3>
+                                </div>
+                                <div class="p-2 bg-orange-100/50 rounded-lg text-orange-600">
+                                    <i data-lucide="clock" class="w-5 h-5"></i>
+                                </div>
                             </div>
-                            <span class="text-3xl font-bold" id="avgResponse">23</span>
+                            <div class="mt-4 text-xs font-medium text-slate-400 flex items-center relative z-10">
+                                Marketing Display Metric
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Recent Bookings -->
-                    <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-                        <div class="p-4 border-b border-gray-200 flex justify-between items-center">
-                            <h3 class="font-semibold">Recent Bookings</h3>
-                            <button onclick="showSection('bookings')" class="text-sm text-gray-600 hover:text-gray-900">View All</button>
+                    <!-- Chart & Mini Table -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                            <div class="flex justify-between items-center mb-6">
+                                <h3 class="font-bold text-lg text-slate-800">Booking Volume (7 Days)</h3>
+                                <button onclick="renderChart()" class="text-slate-400 hover:text-slate-600"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
+                            </div>
+                            <div class="w-full h-72 relative">
+                                <canvas id="bookingsChart"></canvas>
+                                <div id="chartSkeleton" class="absolute inset-0 skeleton rounded-lg"></div>
+                            </div>
                         </div>
-                        <div class="divide-y divide-gray-200" id="recentBookings">
-                            <div class="p-4 text-center text-gray-500">Loading...</div>
+                        
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-0 flex flex-col h-[24rem]">
+                            <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 rounded-t-xl">
+                                <h3 class="font-bold text-lg text-slate-800">Recent Leads</h3>
+                                <button onclick="showSection('bookings')" class="text-xs font-semibold text-brand-600 hover:text-brand-800 bg-brand-50 px-2 py-1 rounded">View All</button>
+                            </div>
+                            <div class="flex-1 overflow-y-auto divide-y divide-slate-100 scrollbar-hide p-2" id="dashRecentBookings">
+                                <!-- Populated dynamically -->
+                                <div class="p-4 skeleton h-16 w-full mb-2"></div>
+                                <div class="p-4 skeleton h-16 w-full mb-2"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Live Chats Section -->
-                <div id="chats-section" class="section hidden">
-                    <div class="flex h-[calc(100vh-8rem)]">
-                        <div class="w-1/3 border-r border-gray-200 bg-white rounded-l-lg">
-                            <div class="p-4 border-b border-gray-200">
-                                <h3 class="font-semibold">Active Conversations</h3>
+                <!-- 2. Bookings Management -->
+                <div id="bookings-section" class="section hidden space-y-6">
+                    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Booking Requests</h1>
+                            <p class="text-slate-500 text-sm mt-1">Manage and update customer service calls</p>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <div class="relative">
+                                <i data-lucide="search" class="absolute left-3 top-2.5 w-4 h-4 text-slate-400"></i>
+                                <input type="text" id="searchInput" placeholder="Search name or phone..." class="pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm w-full sm:w-64 focus:ring-2 focus:ring-brand-500 outline-none">
                             </div>
-                            <div class="overflow-y-auto h-[calc(100%-4rem)]" id="chatList">
-                                <div class="p-4 text-center text-gray-500">Loading chats...</div>
+                            <select id="bookingFilter" class="bg-white border border-slate-200 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none cursor-pointer font-medium text-slate-700">
+                                <option value="all">All Statuses</option>
+                                <option value="new">🆕 New</option>
+                                <option value="contacted">📞 Contacted</option>
+                                <option value="scheduled">📅 Scheduled</option>
+                                <option value="completed">✅ Completed</option>
+                            </select>
+                        </div>
+                    </header>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="overflow-x-auto min-h-[400px]">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-xs uppercase tracking-wider">
+                                        <th class="px-6 py-4 font-semibold">Customer</th>
+                                        <th class="px-6 py-4 font-semibold">Contact</th>
+                                        <th class="px-6 py-4 font-semibold">Appliance / Urgency</th>
+                                        <th class="px-6 py-4 font-semibold">Date Submitted</th>
+                                        <th class="px-6 py-4 font-semibold">Status</th>
+                                        <th class="px-6 py-4 font-semibold text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-sm" id="bookingsTableBody">
+                                    <!-- Populated in JS, loading skeleton first -->
+                                    <tr><td colspan="6" class="p-6"><div class="skeleton h-8 w-full mb-2"></div><div class="skeleton h-8 w-full"></div></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Live Chats Section -->
+                <div id="chats-section" class="section hidden h-full pb-8">
+                    <header class="mb-6 flex justify-between items-end">
+                        <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Live Customer Chat</h1>
+                        <span id="activeChatsBadge" class="bg-white border border-slate-200 text-slate-600 px-3 py-1 rounded-full text-sm font-medium shadow-sm flex items-center"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block mr-2 animate-pulse"></span> 0 Active</span>
+                    </header>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 h-[calc(100vh-12rem)] min-h-[500px] flex overflow-hidden">
+                        <!-- Chat List -->
+                        <div class="w-full md:w-80 border-r border-slate-200 bg-slate-50/50 flex flex-col flex-shrink-0" id="chatListContainer">
+                            <div class="p-4 border-b border-slate-200 bg-white">
+                                <h3 class="font-bold text-slate-800">Inbox</h3>
+                            </div>
+                            <div class="flex-1 overflow-y-auto divide-y divide-slate-100" id="chatList">
+                                <div class="p-8 text-center text-slate-400">Loading threads...</div>
                             </div>
                         </div>
 
-                        <div class="flex-1 bg-white rounded-r-lg flex flex-col">
-                            <div class="p-4 border-b border-gray-200">
-                                <h4 class="font-semibold" id="selectedChatName">Select a chat</h4>
-                                <p class="text-xs text-gray-500" id="selectedChatStatus"></p>
+                        <!-- Chat Area -->
+                        <div class="hidden md:flex flex-1 flex-col bg-[#fdfdfd] relative" id="chatAreaContainer">
+                            <div class="p-4 border-b border-slate-200 bg-white/95 backdrop-blur z-10 flex justify-between items-center shadow-sm">
+                                <div class="flex items-center">
+                                    <button class="md:hidden mr-3 text-slate-400 hover:text-brand-900" onclick="hideChatMobile()"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+                                    <div>
+                                        <h3 class="font-bold text-slate-900 text-lg" id="selectedChatName">No Chat Selected</h3>
+                                        <p class="text-xs text-slate-500 font-medium tracking-wide flex items-center" id="selectedChatStatus">Select a conversation from the inbox</p>
+                                    </div>
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button id="closeChatUIBtn" onclick="endCurrentChat()" class="hidden bg-white border border-slate-300 text-slate-700 px-3 py-1.5 rounded-lg text-sm font-semibold hover:bg-slate-50 transition-colors shadow-sm focus:ring-2 focus:ring-brand-500">
+                                        Close Chat
+                                    </button>
+                                    <button id="deleteChatUIBtn" onclick="deleteCurrentChat()" class="hidden bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg text-sm font-bold hover:bg-red-100 hover:text-red-700 transition-colors shadow-sm focus:ring-2 focus:ring-red-500" title="Delete record permanently">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
                             </div>
                             
-                            <div class="flex-1 overflow-y-auto p-4 space-y-4" id="chatMessages">
-                                <div class="text-center text-gray-500">Select a chat to view messages</div>
+                            <!-- BG Pattern -->
+                            <div class="absolute inset-0 z-0 opacity-[0.03] pointer-events-none" style="background-image: radial-gradient(#000 1px, transparent 1px); background-size: 20px 20px;"></div>
+
+                            <div class="flex-1 overflow-y-auto p-4 space-y-4 relative z-10 scrollbar-hide" id="chatMessages">
+                                <div class="h-full flex items-center justify-center flex-col text-slate-400">
+                                    <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4 text-slate-300">
+                                        <i data-lucide="message-square" class="w-8 h-8"></i>
+                                    </div>
+                                    <p>Select a conversation...</p>
+                                </div>
                             </div>
                             
-                            <div class="p-4 border-t border-gray-200">
-                                <form id="messageForm" class="flex space-x-2">
-                                    <input type="text" id="messageInput" placeholder="Type your response..." class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:border-gray-900 focus:outline-none" disabled>
-                                    <button type="submit" class="bg-gray-900 text-white px-4 py-2 rounded text-sm hover:bg-gray-800 transition-colors" disabled>
-                                        Send
+                            <div class="p-4 bg-white border-t border-slate-200 z-10">
+                                <form id="messageForm" class="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-brand-500 focus-within:border-brand-500 transition-all">
+                                    <input type="text" id="messageInput" placeholder="Type a professional response..." class="flex-1 bg-transparent px-4 py-3 text-sm focus:outline-none placeholder-slate-400 text-slate-800 disabled:opacity-50" disabled autocomplete="off">
+                                    <button type="submit" id="messageSubmitBtn" class="bg-brand-900 text-white w-10 h-10 rounded-lg flex items-center justify-center hover:bg-brand-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-md" disabled>
+                                        <i data-lucide="send" class="w-4 h-4 translate-x-px translate-y-px"></i>
                                     </button>
                                 </form>
                             </div>
@@ -288,811 +368,246 @@
                     </div>
                 </div>
 
-                <!-- Bookings Section -->
-                <div id="bookings-section" class="section hidden">
-                    <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-2xl font-semibold">Booking Requests</h2>
-                        <select class="border border-gray-300 rounded px-3 py-2 text-sm" id="bookingFilter">
-                            <option value="all">All Bookings</option>
-                            <option value="new">New</option>
-                            <option value="contacted">Contacted</option>
-                            <option value="scheduled">Scheduled</option>
-                            <option value="completed">Completed</option>
-                        </select>
-                    </div>
-                    
-                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
-                        <table class="w-full">
-                            <thead class="bg-gray-50 border-b border-gray-200">
-                                <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Time</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Customer</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Phone</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Appliance</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Urgency</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-200" id="bookingsList">
-                                <tr><td colspan="7" class="text-center py-4 text-gray-500">Loading...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                <!-- 4. Technicians Control -->
+                <div id="technicians-section" class="section hidden space-y-6">
+                    <header>
+                        <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Personnel Access</h1>
+                        <p class="text-slate-500 text-sm mt-1">Manage platform administrators and technicians</p>
+                    </header>
 
-                <!-- Live Stats Editor -->
-                <div id="stats-editor-section" class="section hidden">
-                    <h2 class="text-2xl font-semibold mb-6">Live Statistics</h2>
-                    
-                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                        <form id="statsForm" class="space-y-4">
-                            <div class="grid md:grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Repairs Completed Today</label>
-                                    <input type="number" id="statTodayRepairs" class="w-full border border-gray-300 rounded px-3 py-2">
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Businesses Protected</label>
-                                    <input type="number" id="statBusinesses" class="w-full border border-gray-300 rounded px-3 py-2">
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Average Response Time (min)</label>
-                                    <input type="number" id="statAvgResponse" class="w-full border border-gray-300 rounded px-3 py-2">
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Technician Status</label>
-                                    <select id="techOnlineStatus" class="w-full border border-gray-300 rounded px-3 py-2">
-                                        <option value="online">Online - Available</option>
-                                        <option value="away">Away - On a call</option>
-                                        <option value="offline">Offline</option>
-                                    </select>
-                                </div>
+                    <div class="grid lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-1 border border-slate-200 rounded-xl bg-white p-6 shadow-sm h-fit">
+                            <h3 class="font-bold text-lg mb-4 text-slate-800 border-b pb-2">Provision Account</h3>
+                            <form id="techForm" class="space-y-4">
+                                <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Account Role</label><select id="techRoleIn" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-brand-500 outline-none mb-4 cursor-pointer"><option value="dispatcher">📍 Platform Dispatcher</option><option value="tech">🚙 Field Technician</option></select></div>
+<div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Full Name</label><input type="text" id="techNameIn" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none"></div>
+                                <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Email</label><input type="email" id="techEmailIn" required autocomplete="new-password" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none"></div>
+                                <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Secret Code</label><input type="password" id="techPasswordIn" required autocomplete="new-password" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none"></div>
+                                <button type="submit" class="w-full bg-brand-900 text-white rounded-lg py-2.5 font-medium hover:bg-slate-800 shadow-md focus:ring-2 focus:ring-slate-900 outline-none pt-1">Create Admin Account</button>
+                            </form>
+                        </div>
+                        <div class="lg:col-span-2 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
+                            <div class="p-6 border-b border-slate-100 bg-slate-50/50">
+                                <h3 class="font-bold text-lg text-slate-800">Active Directory</h3>
                             </div>
-                            <button type="submit" class="bg-gray-900 text-white px-6 py-2 rounded text-sm hover:bg-gray-800 transition-colors">
-                                Update Stats
-                            </button>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Promotions Section -->
-                <div id="promotions-section" class="section hidden">
-                    <h2 class="text-2xl font-semibold mb-6">Promotions & Announcements</h2>
-                    
-                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                        <form id="promoForm" class="space-y-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Promotion Text</label>
-                                <input type="text" id="promoText" class="w-full border border-gray-300 rounded px-3 py-2">
+                            <div class="p-4 space-y-3" id="techListCol">
+                                <div class="skeleton h-16 w-full rounded-lg"></div>
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Promotion Details</label>
-                                <input type="text" id="promoDetails" class="w-full border border-gray-300 rounded px-3 py-2">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Active</label>
-                                <select id="promoActive" class="w-full border border-gray-300 rounded px-3 py-2">
-                                    <option value="true">Yes - Show on website</option>
-                                    <option value="false">No - Hide</option>
-                                </select>
-                            </div>
-                            <button type="submit" class="bg-gray-900 text-white px-6 py-2 rounded text-sm hover:bg-gray-800 transition-colors">
-                                Update Promotion
-                            </button>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Technicians Section -->
-                <div id="technicians-section" class="section hidden">
-                    <h2 class="text-2xl font-semibold mb-6">Technician Management</h2>
-                    
-                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                        <form id="techForm" class="space-y-4 mb-8">
-                            <h3 class="font-semibold">Add New Technician</h3>
-                            <div class="grid md:grid-cols-3 gap-4">
-                                <input type="text" id="techName" placeholder="Full Name" class="border border-gray-300 rounded px-3 py-2">
-                                <input type="email" id="techEmail" placeholder="Email" class="border border-gray-300 rounded px-3 py-2">
-                                <input type="password" id="techPassword" placeholder="Password" class="border border-gray-300 rounded px-3 py-2">
-                            </div>
-                            <button type="submit" class="bg-gray-900 text-white px-6 py-2 rounded text-sm hover:bg-gray-800 transition-colors">
-                                Add Technician
-                            </button>
-                        </form>
-                        
-                        <h3 class="font-semibold mb-4">Current Technicians</h3>
-                        <div class="space-y-2" id="techList">
-                            <div class="text-center text-gray-500">Loading...</div>
                         </div>
                     </div>
                 </div>
+
+                <!-- 5. Promotions & Marketing -->
+                <div id="promotions-section" class="section hidden space-y-6">
+                    <header>
+                        <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Marketing Header</h1>
+                        <p class="text-slate-500 text-sm mt-1">Control the global announcement bar on the client site</p>
+                    </header>
+                    <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm max-w-2xl">
+                        <form id="promoForm" class="space-y-5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Headline Text</label>
+                                <input type="text" id="promoText" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-medium outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Detail Text</label>
+                                <input type="text" id="promoDetails" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Visibility Switch</label>
+                                <select id="promoActive" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold outline-none focus:border-brand-500 cursor-pointer">
+                                    <option value="true">🟢 Published (Live)</option>
+                                    <option value="false">🔴 Hidden (Draft)</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="bg-brand-900 hover:bg-slate-800 text-white px-6 py-2.5 rounded-lg text-sm font-medium shadow-md transition-colors">Apply Changes to Live Site</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 6. Fake Live Stats -->
+                <div id="stats-editor-section" class="section hidden space-y-6">
+                    <header>
+                        <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Marketing Widgets</h1>
+                        <p class="text-slate-500 text-sm mt-1">Update the static trust-metrics shown on the public site</p>
+                    </header>
+                    <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm max-w-2xl">
+                        <div class="bg-amber-50 text-amber-800 text-sm p-4 rounded-lg mb-6 flex items-start border border-amber-200">
+                            <i data-lucide="info" class="w-5 h-5 mr-3 flex-shrink-0 mt-0.5"></i>
+                            <div>
+                                <p class="font-medium">Information</p>
+                                <p class="text-xs opacity-90 mt-1">The "Today's Bookings" metric is calculated automatically from the database. The stats below are static marketing metrics shown on the client site to build trust.</p>
+                            </div>
+                        </div>
+                        <form id="statsForm" class="space-y-4">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Businesses Protected</label>
+                                    <input type="number" id="statBusinesses" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Avg Response (min)</label>
+                                    <input type="number" id="statAvgResponse" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500">
+                                </div>
+                            </div>
+                            <button type="submit" class="bg-brand-900 hover:bg-slate-800 text-white px-6 py-2.5 rounded-lg text-sm font-medium shadow-md transition-colors">Publish Static Metrics</button>
+                        </form>
+                    </div>
+                </div>
+
+
+                <!-- 7. Global Content Management -->
+                <div id="cms-section" class="section hidden space-y-6">
+                    <header>
+                        <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Content Controls</h1>
+                        <p class="text-slate-500 text-sm mt-1">Live edit the pricing and content displayed on the public website</p>
+                    </header>
+                    <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm max-w-2xl">
+                        <form id="cmsForm" class="space-y-6">
+                            
+                            <!-- Global Theme Selection -->
+                            <div>
+                                <h3 class="font-bold text-slate-800 border-b border-slate-100 pb-2 mb-3">Website Seasonal Theme</h3>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Global Color Palette</label>
+                                <select id="cmsThemeIn" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-medium outline-none focus:border-brand-500">
+                                    <option value="stone">Default (Stone Monotone)</option>
+                                    <option value="blue">Corporate (Deep Blue)</option>
+                                    <option value="emerald">Eco / Spring (Emerald Green)</option>
+                                    <option value="red">Emergency / Holiday (Red)</option>
+                                </select>
+                                <p class="text-xs text-slate-400 mt-1">Instantly forces every UI element on the main website to shift colors.</p>
+                            </div>
+
+                            <!-- Hero Section -->
+                            <div class="mt-4">
+                                <h3 class="font-bold text-slate-800 border-b border-slate-100 pb-2 mb-3">Website Headline</h3>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Main Hero Text</label>
+                                <textarea id="cmsHeroIn" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-lg font-bold outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 resize-none">Professional Appliance Repair Services</textarea>
+                            </div>
+                            
+                            <!-- Pricing Grid -->
+                            <div>
+                                <h3 class="font-bold text-slate-800 border-b border-slate-100 pb-2 mb-3">Service Pricing Matrix & Promos</h3>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                                        <h4 class="font-bold text-slate-700 text-sm mb-2 border-b border-slate-200 pb-1">Service Call</h4>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1 mt-2">Active Price ($)</label>
+                                        <input type="text" id="cmsPrice1In" class="w-full border border-white rounded px-2 py-1 text-sm font-bold shadow-sm mb-2">
+                                        <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Promo Strike-Through (Leave Blank = Off)</label>
+                                        <input type="text" id="cmsStrike1In" class="w-full border border-white rounded px-2 py-1 text-sm text-slate-400 line-through bg-slate-100 shadow-sm">
+                                    </div>
+                                    <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                                        <h4 class="font-bold text-slate-700 text-sm mb-2 border-b border-slate-200 pb-1">Standard Repair</h4>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1 mt-2">Active Price ($)</label>
+                                        <input type="text" id="cmsPrice2In" class="w-full border border-white rounded px-2 py-1 text-sm font-bold shadow-sm mb-2">
+                                        <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Promo Strike-Through</label>
+                                        <input type="text" id="cmsStrike2In" class="w-full border border-white rounded px-2 py-1 text-sm text-slate-400 line-through bg-slate-100 shadow-sm">
+                                    </div>
+                                    <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                                        <h4 class="font-bold text-slate-700 text-sm mb-2 border-b border-slate-200 pb-1">Major Repair</h4>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1 mt-2">Active Price ($)</label>
+                                        <input type="text" id="cmsPrice3In" class="w-full border border-white rounded px-2 py-1 text-sm font-bold shadow-sm mb-2">
+                                        <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Promo Strike-Through</label>
+                                        <input type="text" id="cmsStrike3In" class="w-full border border-white rounded px-2 py-1 text-sm text-slate-400 line-through bg-slate-100 shadow-sm">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Contact Details & Hours -->
+                            <div>
+                                <h3 class="font-bold text-slate-800 border-b border-slate-100 pb-2 mb-3">Business Settings</h3>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Phone Number</label>
+                                        <input type="text" id="cmsPhoneIn" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-medium outline-none focus:border-brand-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Support Email</label>
+                                        <input type="email" id="cmsEmailIn" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Weekday Hours</label>
+                                        <input type="text" id="cmsHours1In" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Weekend Hours</label>
+                                        <input type="text" id="cmsHours2In" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-500">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full bg-brand-900 hover:bg-slate-800 text-white px-6 py-4 rounded-xl text-lg font-bold shadow-lg transition-colors flex justify-center items-center"><i data-lucide="zap" class="w-5 h-5 mr-2"></i> Broadcast Enterprise Payload</button>
+                        </form>
+                    </div>
+                </div>
+
+            </div> <!-- End Main Scroll -->
+        </main>
+    </div>
+
+    <!-- Enhanced Booking Modal -->
+    <div id="bookingModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col transform transition-all scale-100 border border-slate-200">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <div class="flex items-center">
+                    <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center mr-3 font-bold shadow-inner"><i data-lucide="file-text" class="w-4 h-4"></i></div>
+                    <h3 class="font-bold text-lg text-slate-800 tracking-tight">Digital Service Record</h3>
+                </div>
+                <button onclick="closeBookingModal()" class="text-slate-400 hover:text-slate-700 bg-white p-1 rounded-full border border-slate-200 shadow-sm hover:shadow transition-all"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            
+            <div class="p-6 md:p-8 overflow-y-auto" id="bookingModalContent">
+                <!-- Injected via JS -->
+            </div>
+            <div id="bookingModalFooter" class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-between items-center">
+                <!-- Delete & Status Update injected here -->
             </div>
         </div>
     </div>
 
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-4 right-4 bg-gray-900 text-white px-6 py-4 rounded-lg shadow-xl transform translate-y-20 opacity-0 transition-all duration-300 z-50 max-w-sm">
-        <div class="flex items-center space-x-3">
-            <i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i>
-            <span id="toast-message">Message</span>
-        </div>
+    <!-- Advanced Toast Notifications -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl transform translate-y-32 opacity-0 transition-all duration-300 z-[100] border border-slate-700 flex items-center shadow-black/20">
+        <i data-lucide="check-circle" class="w-5 h-5 text-emerald-400 mr-3 flex-shrink-0 shadow-emerald-400 drop-shadow"></i>
+        <span id="toast-message" class="text-sm font-medium tracking-wide">Operation successful</span>
     </div>
 
-    <script>
-        const firebaseConfig = {
-            apiKey: "AIzaSyBPSk2oiYTdpg2zzmtIYMTDXKsoILKkzeg",
-            authDomain: "centralappliancerepair.firebaseapp.com",
-            projectId: "centralappliancerepair",
-            storageBucket: "centralappliancerepair.firebasestorage.app",
-            messagingSenderId: "148347576448",
-            appId: "1:148347576448:web:779caa6e8e5b8c181d0665",
-            measurementId: "G-986J260NQZ"
-        };
-
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.firestore();
-        const auth = firebase.auth();
-
-        let currentUser = null;
-        let currentChatId = null;
-        let unsubscribeChats = null;
-        let unsubscribeMessages = null;
-
-        function showLoading(show) {
-            document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
-        }
-
-        function showToast(message, isError = false) {
-            const toast = document.getElementById('toast');
-            const toastIcon = toast.querySelector('[data-lucide="check-circle"]');
-            const toastMessage = document.getElementById('toast-message');
-            
-            toastMessage.textContent = message;
-            
-            if (isError) {
-                toastIcon.setAttribute('data-lucide', 'alert-circle');
-                toast.classList.remove('bg-gray-900');
-                toast.classList.add('bg-red-600');
-            } else {
-                toastIcon.setAttribute('data-lucide', 'check-circle');
-                toast.classList.remove('bg-red-600');
-                toast.classList.add('bg-gray-900');
-            }
-            
-            lucide.createIcons();
-            
-            toast.classList.remove('translate-y-20', 'opacity-0');
-            setTimeout(() => {
-                toast.classList.add('translate-y-20', 'opacity-0');
-            }, 3000);
-        }
-
-        // Initialize demo data with error handling
-        async function initializeDemoData() {
-            try {
-                console.log('Initializing demo data...');
+    <script src="script.js"></script>
+    <!-- Technician Specific Dashboard UI -->
+    <div id="techDashboard" class="hidden min-h-screen w-full bg-slate-900 flex flex-col items-center justify-center p-6 text-center">
+        <!-- Idle State -->
+        <div id="techIdleScope" class="max-w-md w-full">
+            <div class="w-20 h-20 bg-brand-500 flex items-center justify-center rounded-full mx-auto mb-6 text-white shadow-[0_0_40px_rgba(59,130,246,0.6)] animate-pulse relative">
+                <i data-lucide="radio" class="w-10 h-10"></i>
+                <div class="absolute inset-0 border-4 border-brand-400 rounded-full animate-ping opacity-50"></div>
+            </div>
+            <h2 class="text-3xl font-bold text-white tracking-tight mb-2">Live Telemetry Active</h2>
+            <p class="text-slate-400 text-sm max-w-xs mx-auto">GPS is locked. Phone sleep is disabled. Waiting for dispatcher routing...</p>
+        </div>
+        
+        <!-- Job State -->
+        <div id="techJobScope" class="hidden max-w-sm w-full bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+            <div class="bg-brand-600 text-white p-6 pb-8 relative text-left">
+                <span class="absolute top-4 right-4 bg-white/20 px-2 py-1 rounded text-[10px] font-bold tracking-widest animate-pulse border border-white/30">NEW JOB</span>
+                <h3 class="text-2xl font-bold mb-1" id="jobClientName">Customer Name</h3>
+                <p class="opacity-90 flex items-center text-sm font-medium"><i data-lucide="map-pin" class="w-3 h-3 mr-1"></i> <span id="jobClientAddress">123 Example St</span></p>
+                <div class="absolute -bottom-6 right-6 w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-lg border border-slate-100"><i data-lucide="tool" class="w-5 h-5 text-brand-600"></i></div>
+            </div>
+            <div class="p-6 pt-10 text-left space-y-5 bg-slate-50">
+                <div>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Issue Reported</p>
+                    <p class="font-semibold text-slate-800 bg-white p-3 rounded-lg border border-slate-200" id="jobProblem">Refrigerator</p>
+                </div>
+                <div>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Priority</p>
+                    <p class="font-bold text-red-600 bg-red-50 inline-block px-3 py-1 rounded" id="jobUrgency">Emergency</p>
+                </div>
                 
-                // Create demo technician
-                const techRef = db.collection('technicians').doc('demo-tech');
-                await techRef.set({
-                    name: 'Mike Johnson',
-                    email: 'tech@centralappliance.com',
-                    status: 'online',
-                    lastActive: firebase.firestore.FieldValue.serverTimestamp(),
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                }, { merge: true });
-
-                // Create stats
-                const statsRef = db.collection('stats').doc('live');
-                await statsRef.set({
-                    todayRepairs: 3,
-                    businessesProtected: 47,
-                    avgResponse: 23,
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                }, { merge: true });
-
-                // Create promotion
-                const promoRef = db.collection('promotions').doc('current');
-                await promoRef.set({
-                    text: 'First-time customer special',
-                    details: '$65 service call (normally $85)',
-                    active: true,
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                }, { merge: true });
-
-                console.log('Demo data initialized successfully');
-                return true;
-            } catch (error) {
-                console.error('Error initializing demo data:', error);
-                if (error.code === 'permission-denied') {
-                    showToast('⚠️ Firestore permissions need to be updated. Check console.', true);
-                }
-                return false;
-            }
-        }
-
-        // Login handler
-        document.getElementById('loginForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
-            const email = document.getElementById('loginEmail').value;
-            const password = document.getElementById('loginPassword').value;
-            const loginBtn = document.getElementById('loginBtn');
-            const loginError = document.getElementById('loginError');
-            
-            loginError.classList.add('hidden');
-            loginBtn.innerHTML = '<span class="spinner"></span> Logging in...';
-            loginBtn.disabled = true;
-            
-            showLoading(true);
-            
-            try {
-                if (email === 'tech@centralappliance.com' && password === 'demo123') {
-                    console.log('Demo login successful');
-                    
-                    // Try to initialize demo data, but don't fail if it doesn't work
-                    await initializeDemoData().catch(err => console.warn('Demo data init warning:', err));
-                    
-                    currentUser = {
-                        uid: 'demo-tech',
-                        email: email,
-                        isDemo: true
-                    };
-                    
-                    document.getElementById('loginModal').classList.add('hidden');
-                    document.getElementById('adminDashboard').classList.remove('hidden');
-                    
-                    document.getElementById('techName').textContent = 'Mike Johnson';
-                    document.getElementById('techStatus').className = 'status-dot status-online';
-                    
-                    // Load data with error handling
-                    await Promise.all([
-                        loadDashboardData().catch(err => console.warn('Error loading dashboard:', err)),
-                        loadChats().catch(err => console.warn('Error loading chats:', err)),
-                        loadBookings().catch(err => console.warn('Error loading bookings:', err))
-                    ]);
-                    
-                    setupRealtimeListeners();
-                    showToast('Logged in successfully!');
-                } else {
-                    try {
-                        const result = await auth.signInWithEmailAndPassword(email, password);
-                        currentUser = result.user;
-                        
-                        const techDoc = await db.collection('technicians').doc(currentUser.uid).get();
-                        if (techDoc.exists) {
-                            document.getElementById('techName').textContent = techDoc.data().name;
-                        }
-                        
-                        await db.collection('technicians').doc(currentUser.uid).update({
-                            status: 'online',
-                            lastActive: firebase.firestore.FieldValue.serverTimestamp()
-                        });
-                        
-                        document.getElementById('loginModal').classList.add('hidden');
-                        document.getElementById('adminDashboard').classList.remove('hidden');
-                        
-                        await loadDashboardData();
-                        setupRealtimeListeners();
-                        
-                        showToast('Logged in successfully!');
-                    } catch (authError) {
-                        console.error('Auth error:', authError);
-                        loginError.textContent = 'Invalid email or password';
-                        loginError.classList.remove('hidden');
-                    }
-                }
-            } catch (error) {
-                console.error('Login error:', error);
-                loginError.textContent = 'Login failed. Please try again.';
-                loginError.classList.remove('hidden');
-            } finally {
-                loginBtn.innerHTML = 'Login';
-                loginBtn.disabled = false;
-                showLoading(false);
-            }
-        });
-
-        // Logout
-        window.logout = async function() {
-            showLoading(true);
-            
-            if (currentUser && !currentUser.isDemo) {
-                try {
-                    await db.collection('technicians').doc(currentUser.uid).update({
-                        status: 'offline',
-                        lastActive: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-                } catch (error) {
-                    console.warn('Error updating status:', error);
-                }
-            }
-            
-            if (unsubscribeChats) unsubscribeChats();
-            if (unsubscribeMessages) unsubscribeMessages();
-            
-            currentUser = null;
-            document.getElementById('adminDashboard').classList.add('hidden');
-            document.getElementById('loginModal').classList.remove('hidden');
-            document.getElementById('loginForm').reset();
-            
-            showLoading(false);
-        };
-
-        // Show/hide sections
-        window.showSection = function(section) {
-            document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
-            document.getElementById(section + '-section').classList.remove('hidden');
-            
-            document.querySelectorAll('.sidebar-btn').forEach(btn => {
-                btn.classList.remove('active', 'bg-gray-100');
-            });
-            document.querySelector(`[data-section="${section}"]`).classList.add('active', 'bg-gray-100');
-            
-            if (section === 'chats') {
-                loadChats();
-            } else if (section === 'bookings') {
-                loadBookings();
-            } else if (section === 'technicians') {
-                loadTechnicians();
-            } else if (section === 'stats-editor') {
-                loadStatsForEditor();
-            } else if (section === 'promotions') {
-                loadPromoForEditor();
-            }
-        };
-
-        // Load data functions with error handling
-        async function loadDashboardData() {
-            try {
-                const statsDoc = await db.collection('stats').doc('live').get();
-                if (statsDoc.exists) {
-                    const stats = statsDoc.data();
-                    document.getElementById('todayRepairs').textContent = stats.todayRepairs || 0;
-                    document.getElementById('businessesProtected').textContent = stats.businessesProtected || 0;
-                    document.getElementById('avgResponse').textContent = stats.avgResponse || 0;
-                }
-                
-                const bookingsSnapshot = await db.collection('bookings')
-                    .orderBy('createdAt', 'desc')
-                    .limit(5)
-                    .get();
-                
-                const recentBookings = document.getElementById('recentBookings');
-                recentBookings.innerHTML = '';
-                
-                if (bookingsSnapshot.empty) {
-                    recentBookings.innerHTML = '<div class="p-4 text-center text-gray-500">No recent bookings</div>';
-                } else {
-                    bookingsSnapshot.forEach(doc => {
-                        const booking = doc.data();
-                        recentBookings.innerHTML += `
-                            <div class="p-4 flex justify-between items-center">
-                                <div>
-                                    <p class="font-medium">${booking.firstName || ''} ${booking.lastName || ''}</p>
-                                    <p class="text-xs text-gray-500">${booking.appliance || 'Unknown'} - ${booking.urgency || 'Not specified'}</p>
-                                </div>
-                                <span class="text-xs px-2 py-1 bg-yellow-100 text-yellow-800 rounded">${booking.status || 'new'}</span>
-                            </div>
-                        `;
-                    });
-                }
-            } catch (error) {
-                console.error('Error loading dashboard:', error);
-                document.getElementById('recentBookings').innerHTML = '<div class="p-4 text-center text-red-500">Error loading data</div>';
-            }
-        }
-
-        async function loadChats() {
-            try {
-                const chatsSnapshot = await db.collection('chats')
-                    .where('status', 'in', ['active', 'waiting'])
-                    .orderBy('lastMessageTime', 'desc')
-                    .get();
-                
-                const chatList = document.getElementById('chatList');
-                chatList.innerHTML = '';
-                
-                let activeCount = 0;
-                
-                if (chatsSnapshot.empty) {
-                    chatList.innerHTML = '<div class="p-4 text-center text-gray-500">No active chats</div>';
-                } else {
-                    chatsSnapshot.forEach(doc => {
-                        const chat = doc.data();
-                        if (chat.status === 'waiting') activeCount++;
-                        
-                        const lastMessage = chat.lastMessage || 'No messages yet';
-                        const time = chat.lastMessageTime ? new Date(chat.lastMessageTime.toDate()).toLocaleTimeString() : '';
-                        
-                        chatList.innerHTML += `
-                            <div class="p-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer" 
-                                 onclick="selectChat('${doc.id}', '${chat.customerName || 'Customer'}', '${chat.status}')">
-                                <div class="flex justify-between items-start">
-                                    <div>
-                                        <p class="font-medium text-sm">${chat.customerName || 'Anonymous Customer'}</p>
-                                        <p class="text-xs text-gray-500">${lastMessage.substring(0, 30)}${lastMessage.length > 30 ? '...' : ''}</p>
-                                    </div>
-                                    ${chat.unread ? '<span class="new-message">New</span>' : ''}
-                                </div>
-                                <p class="text-xs text-gray-400 mt-1">${time}</p>
-                            </div>
-                        `;
-                    });
-                }
-                
-                document.getElementById('activeChats').textContent = activeCount;
-                document.getElementById('unreadChats').textContent = activeCount;
-                if (activeCount > 0) {
-                    document.getElementById('unreadChats').classList.remove('hidden');
-                } else {
-                    document.getElementById('unreadChats').classList.add('hidden');
-                }
-                
-                lucide.createIcons();
-            } catch (error) {
-                console.error('Error loading chats:', error);
-                document.getElementById('chatList').innerHTML = '<div class="p-4 text-center text-red-500">Error loading chats</div>';
-            }
-        }
-
-        window.selectChat = async function(chatId, customerName, status) {
-            currentChatId = chatId;
-            
-            document.getElementById('selectedChatName').textContent = customerName;
-            document.getElementById('selectedChatStatus').textContent = 
-                status === 'waiting' ? 'Waiting for response...' : 'Chat active';
-            
-            document.getElementById('messageInput').disabled = false;
-            document.querySelector('#messageForm button[type="submit"]').disabled = false;
-            
-            try {
-                await db.collection('chats').doc(chatId).update({
-                    unread: false
-                });
-            } catch (error) {
-                console.warn('Error marking chat as read:', error);
-            }
-            
-            if (unsubscribeMessages) unsubscribeMessages();
-            
-            unsubscribeMessages = db.collection('chats').doc(chatId)
-                .collection('messages')
-                .orderBy('timestamp')
-                .onSnapshot((snapshot) => {
-                    const messagesDiv = document.getElementById('chatMessages');
-                    messagesDiv.innerHTML = '';
-                    
-                    if (snapshot.empty) {
-                        messagesDiv.innerHTML = '<div class="text-center text-gray-500">No messages yet</div>';
-                    } else {
-                        snapshot.forEach(doc => {
-                            const msg = doc.data();
-                            const isTech = msg.sender === 'tech';
-                            
-                            messagesDiv.innerHTML += `
-                                <div class="flex ${isTech ? 'justify-end' : 'justify-start'} chat-message">
-                                    <div class="max-w-[70%] ${isTech ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-900'} rounded-lg px-4 py-2">
-                                        <p class="text-sm">${msg.message}</p>
-                                        <p class="text-xs ${isTech ? 'text-gray-400' : 'text-gray-500'} mt-1">
-                                            ${msg.timestamp ? new Date(msg.timestamp.toDate()).toLocaleTimeString() : ''}
-                                        </p>
-                                    </div>
-                                </div>
-                            `;
-                        });
-                    }
-                    
-                    messagesDiv.scrollTop = messagesDiv.scrollHeight;
-                }, (error) => {
-                    console.error('Messages listener error:', error);
-                    document.getElementById('chatMessages').innerHTML = '<div class="text-center text-red-500">Error loading messages</div>';
-                });
-        };
-
-        document.getElementById('messageForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
-            if (!currentChatId) {
-                showToast('Select a chat first', true);
-                return;
-            }
-            
-            const input = document.getElementById('messageInput');
-            const message = input.value.trim();
-            
-            if (!message) return;
-            
-            input.value = '';
-            
-            try {
-                await db.collection('chats').doc(currentChatId).collection('messages').add({
-                    message,
-                    sender: 'tech',
-                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                
-                await db.collection('chats').doc(currentChatId).update({
-                    lastMessage: message,
-                    lastMessageTime: firebase.firestore.FieldValue.serverTimestamp(),
-                    status: 'active'
-                });
-            } catch (error) {
-                console.error('Error sending message:', error);
-                showToast('Failed to send message', true);
-                input.value = message; // Restore message
-            }
-        });
-
-        async function loadBookings(filter = 'all') {
-            try {
-                let query = db.collection('bookings').orderBy('createdAt', 'desc');
-                
-                if (filter !== 'all') {
-                    query = query.where('status', '==', filter);
-                }
-                
-                const snapshot = await query.get();
-                const tbody = document.getElementById('bookingsList');
-                tbody.innerHTML = '';
-                
-                if (snapshot.empty) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-gray-500">No bookings found</td></tr>';
-                } else {
-                    snapshot.forEach(doc => {
-                        const booking = doc.data();
-                        const date = booking.createdAt ? new Date(booking.createdAt.toDate()).toLocaleString() : 'Just now';
-                        
-                        tbody.innerHTML += `
-                            <tr>
-                                <td class="px-6 py-4 text-sm">${date}</td>
-                                <td class="px-6 py-4 text-sm font-medium">${booking.firstName || ''} ${booking.lastName || ''}</td>
-                                <td class="px-6 py-4 text-sm">${booking.phone || ''}</td>
-                                <td class="px-6 py-4 text-sm">${booking.appliance || ''}</td>
-                                <td class="px-6 py-4 text-sm">
-                                    <span class="px-2 py-1 ${(booking.urgency || '').includes('Emergency') ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'} rounded text-xs">
-                                        ${booking.urgency || 'Not specified'}
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 text-sm">
-                                    <select class="border border-gray-300 rounded px-2 py-1 text-xs" onchange="updateBookingStatus('${doc.id}', this.value)">
-                                        <option value="new" ${booking.status === 'new' ? 'selected' : ''}>New</option>
-                                        <option value="contacted" ${booking.status === 'contacted' ? 'selected' : ''}>Contacted</option>
-                                        <option value="scheduled" ${booking.status === 'scheduled' ? 'selected' : ''}>Scheduled</option>
-                                        <option value="completed" ${booking.status === 'completed' ? 'selected' : ''}>Completed</option>
-                                    </select>
-                                </td>
-                                <td class="px-6 py-4 text-sm">
-                                    <button onclick="startChatFromBooking('${doc.id}', '${booking.firstName || ''} ${booking.lastName || ''}')" class="text-gray-600 hover:text-gray-900">
-                                        <i data-lucide="message-circle" class="w-4 h-4"></i>
-                                    </button>
-                                </td>
-                            </tr>
-                        `;
-                    });
-                }
-                
-                lucide.createIcons();
-            } catch (error) {
-                console.error('Error loading bookings:', error);
-                document.getElementById('bookingsList').innerHTML = '<tr><td colspan="7" class="text-center py-4 text-red-500">Error loading bookings</td></tr>';
-            }
-        }
-
-        window.updateBookingStatus = async function(bookingId, status) {
-            try {
-                await db.collection('bookings').doc(bookingId).update({ status });
-                showToast('Booking status updated');
-            } catch (error) {
-                console.error('Error updating booking:', error);
-                showToast('Failed to update status', true);
-            }
-        };
-
-        window.startChatFromBooking = async function(bookingId, customerName) {
-            try {
-                const chatRef = await db.collection('chats').add({
-                    customerName: customerName || 'Customer',
-                    bookingId,
-                    status: 'active',
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-                    lastMessageTime: firebase.firestore.FieldValue.serverTimestamp(),
-                    unread: false
-                });
-                
-                await chatRef.collection('messages').add({
-                    message: `Chat started for booking #${bookingId}`,
-                    sender: 'system',
-                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                
-                showToast('Chat created');
-                showSection('chats');
-                await loadChats();
-            } catch (error) {
-                console.error('Error creating chat:', error);
-                showToast('Failed to create chat', true);
-            }
-        };
-
-        async function loadStatsForEditor() {
-            try {
-                const statsDoc = await db.collection('stats').doc('live').get();
-                if (statsDoc.exists) {
-                    const stats = statsDoc.data();
-                    document.getElementById('statTodayRepairs').value = stats.todayRepairs || 3;
-                    document.getElementById('statBusinesses').value = stats.businessesProtected || 47;
-                    document.getElementById('statAvgResponse').value = stats.avgResponse || 23;
-                }
-            } catch (error) {
-                console.error('Error loading stats:', error);
-            }
-        }
-
-        async function loadPromoForEditor() {
-            try {
-                const promoDoc = await db.collection('promotions').doc('current').get();
-                if (promoDoc.exists) {
-                    const promo = promoDoc.data();
-                    document.getElementById('promoText').value = promo.text || '';
-                    document.getElementById('promoDetails').value = promo.details || '';
-                    document.getElementById('promoActive').value = promo.active ? 'true' : 'false';
-                }
-            } catch (error) {
-                console.error('Error loading promo:', error);
-            }
-        }
-
-        async function loadTechnicians() {
-            try {
-                const snapshot = await db.collection('technicians').get();
-                const techList = document.getElementById('techList');
-                techList.innerHTML = '';
-                
-                if (snapshot.empty) {
-                    techList.innerHTML = '<p class="text-gray-500">No technicians found</p>';
-                } else {
-                    snapshot.forEach(doc => {
-                        const tech = doc.data();
-                        techList.innerHTML += `
-                            <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
-                                <div class="flex items-center space-x-3">
-                                    <span class="status-dot status-${tech.status || 'offline'}"></span>
-                                    <div>
-                                        <p class="font-medium text-sm">${tech.name || 'Unknown'}</p>
-                                        <p class="text-xs text-gray-500">${tech.email || ''}</p>
-                                    </div>
-                                </div>
-                                <span class="text-xs text-gray-500">Last active: ${tech.lastActive ? 'Just now' : 'Never'}</span>
-                            </div>
-                        `;
-                    });
-                }
-            } catch (error) {
-                console.error('Error loading technicians:', error);
-                document.getElementById('techList').innerHTML = '<p class="text-red-500">Error loading technicians</p>';
-            }
-        }
-
-        document.getElementById('statsForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
-            try {
-                await db.collection('stats').doc('live').set({
-                    todayRepairs: parseInt(document.getElementById('statTodayRepairs').value) || 3,
-                    businessesProtected: parseInt(document.getElementById('statBusinesses').value) || 47,
-                    avgResponse: parseInt(document.getElementById('statAvgResponse').value) || 23,
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                }, { merge: true });
-                
-                showToast('Stats updated successfully!');
-                await loadDashboardData();
-            } catch (error) {
-                console.error('Error updating stats:', error);
-                showToast('Failed to update stats', true);
-            }
-        });
-
-        document.getElementById('promoForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
-            try {
-                await db.collection('promotions').doc('current').set({
-                    text: document.getElementById('promoText').value,
-                    details: document.getElementById('promoDetails').value,
-                    active: document.getElementById('promoActive').value === 'true',
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                
-                showToast('Promotion updated!');
-            } catch (error) {
-                console.error('Error updating promotion:', error);
-                showToast('Failed to update promotion', true);
-            }
-        });
-
-        document.getElementById('techForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
-            const name = document.getElementById('techName').value;
-            const email = document.getElementById('techEmail').value;
-            const password = document.getElementById('techPassword').value;
-            
-            if (!name || !email || !password) {
-                showToast('Please fill all fields', true);
-                return;
-            }
-            
-            showLoading(true);
-            
-            try {
-                const userCred = await auth.createUserWithEmailAndPassword(email, password);
-                
-                await db.collection('technicians').doc(userCred.user.uid).set({
-                    name,
-                    email,
-                    status: 'offline',
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                
-                showToast('Technician added successfully!');
-                document.getElementById('techForm').reset();
-                await loadTechnicians();
-            } catch (error) {
-                console.error('Error adding technician:', error);
-                showToast(error.message, true);
-            } finally {
-                showLoading(false);
-            }
-        });
-
-        document.getElementById('bookingFilter').addEventListener('change', (e) => {
-            loadBookings(e.target.value);
-        });
-
-        function setupRealtimeListeners() {
-            if (unsubscribeChats) unsubscribeChats();
-            
-            unsubscribeChats = db.collection('chats')
-                .where('status', 'in', ['active', 'waiting'])
-                .onSnapshot(() => {
-                    if (!document.getElementById('chats-section').classList.contains('hidden')) {
-                        loadChats();
-                    }
-                }, (error) => {
-                    console.warn('Chat listener error:', error);
-                });
-        }
-
-        // Check auth state on load
-        document.addEventListener('DOMContentLoaded', () => {
-            lucide.createIcons();
-            
-            auth.onAuthStateChanged(async (user) => {
-                if (user) {
-                    showLoading(true);
-                    currentUser = user;
-                    
-                    try {
-                        const techDoc = await db.collection('technicians').doc(user.uid).get();
-                        if (techDoc.exists) {
-                            document.getElementById('techName').textContent = techDoc.data().name;
-                            
-                            document.getElementById('loginModal').classList.add('hidden');
-                            document.getElementById('adminDashboard').classList.remove('hidden');
-                            
-                            await loadDashboardData();
-                            setupRealtimeListeners();
-                        }
-                    } catch (error) {
-                        console.error('Error loading user data:', error);
-                    }
-                    
-                    showLoading(false);
-                }
-            });
-        });
-    </script>
+                <div class="pt-4 border-t border-slate-200">
+                    <button onclick="acceptJob()" id="techAcceptBtn" class="w-full bg-slate-900 text-white py-3.5 rounded-xl font-bold shadow-lg hover:bg-slate-800 transition-colors flex justify-center items-center shadow-slate-900/20 active:scale-95 transition-transform"><i data-lucide="truck" class="w-5 h-5 mr-2"></i> Accept & Route via GPS</button>
+                    <button onclick="completeJob()" id="techCompleteBtn" class="hidden w-full bg-emerald-500 text-white py-3.5 rounded-xl font-bold shadow-lg hover:bg-emerald-600 transition-colors flex justify-center items-center shadow-emerald-500/20 active:scale-95 transition-transform"><i data-lucide="check-circle" class="w-5 h-5 mr-2"></i> Mark Repair Completed</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
